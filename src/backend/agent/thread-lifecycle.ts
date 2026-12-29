@@ -275,6 +275,7 @@ export interface ThreadLifecycleHooks {
   isRoutineThread(threadId: string): boolean;
   threadAgent(agent: AgentSummary, threadId: string): AgentSummary;
   isArchivedThread(threadId: string): boolean;
+  concurrentTurns(agent: AgentSummary): boolean;
   shortRoutineCache(agentId: string): boolean;
   logRecovery(agentId: string, provider: AgentProvider, outcome: "resumed" | "replaced"): void;
   logReleaseFailure(provider: AgentProvider, error: unknown): void;
@@ -1616,10 +1617,7 @@ export class ThreadLifecycle {
 
   #runsBesideOwnChat(agent: AgentSummary, publicThreadId: string): boolean {
     if (this.#conversation.isTaskThread(publicThreadId)) return true;
-    return (
-      this.#conversation.channelForThread(publicThreadId) !== null &&
-      agentProviderDescriptor(agent.provider).concurrentTurns
-    );
+    return this.#conversation.channelForThread(publicThreadId) !== null && this.#hooks.concurrentTurns(agent);
   }
 
   #agentMcpServers(agent: AgentSummary, publicThreadId: string): readonly McpServerConfig[] {

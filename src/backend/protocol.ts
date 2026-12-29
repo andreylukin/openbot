@@ -213,6 +213,7 @@ export interface ModelListResponse {
   nextCursor?: string;
   steersTurns?: boolean;
   hearsAudio?: boolean;
+  concurrentTurns?: boolean;
   data: Array<{
     model?: string;
     displayName?: string;
@@ -227,6 +228,7 @@ export interface ModelListResponse {
     additionalSpeedTiers?: string[];
     steersTurns?: boolean;
     hearsAudio?: boolean;
+    concurrentTurns?: boolean;
   }>;
 }
 
@@ -239,6 +241,7 @@ export function decodeModelListResponse(value: unknown): ModelListResponse {
     ...(nextCursor ? { nextCursor } : {}),
     ...(steersTurns ? { steersTurns } : {}),
     ...(hearsAudio ? { hearsAudio } : {}),
+    ...(isRecord(value) && value.concurrentTurns === true ? { concurrentTurns: true } : {}),
     data: data.filter(isRecord).map((item) => ({
       ...(isString(item.model) ? { model: item.model } : {}),
       ...(isString(item.displayName) ? { displayName: item.displayName } : {}),
@@ -247,6 +250,7 @@ export function decodeModelListResponse(value: unknown): ModelListResponse {
       ...(isString(item.upgrade) ? { upgrade: item.upgrade } : {}),
       ...(item.steersTurns === true ? { steersTurns: true } : {}),
       ...(item.hearsAudio === true ? { hearsAudio: true } : {}),
+      ...(item.concurrentTurns === true ? { concurrentTurns: true } : {}),
       ...(isBoolean(item.reasoningEffortConfigurable)
         ? { reasoningEffortConfigurable: item.reasoningEffortConfigurable }
         : {}),

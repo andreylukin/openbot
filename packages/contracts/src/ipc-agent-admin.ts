@@ -189,6 +189,7 @@ export function parseUpdateAgentBackupModelsInput(value: unknown): UpdateAgentBa
 }
 
 export interface AgentTaskLimitSettings {
+  concurrentTurns?: boolean;
   taskLimit: number | null;
 }
 
@@ -204,7 +205,10 @@ function decodeTaskLimit(value: unknown): number | null {
 
 export function decodeAgentTaskLimitSettings(value: unknown): AgentTaskLimitSettings {
   if (!isDynamicRecord(value)) throw new Error("Invalid task limit.");
-  return { taskLimit: decodeTaskLimit(value.taskLimit) };
+  return {
+    taskLimit: decodeTaskLimit(value.taskLimit),
+    ...(value.concurrentTurns === true ? { concurrentTurns: true } : {}),
+  };
 }
 
 export function parseUpdateAgentTaskLimitInput(value: unknown): UpdateAgentTaskLimitInput {

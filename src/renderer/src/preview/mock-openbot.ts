@@ -1273,7 +1273,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
 
   function agentTaskLimitOf(agentId: string): number {
     const agent = agents.find((candidate) => candidate.id === agentId);
-    return agent && isAgentSummary(agent) ? agentTaskLimit(agent) : 1;
+    return agent && isAgentSummary(agent) ? agentTaskLimit(agent, undefined, models) : 1;
   }
 
   function hiddenAgents(): HiddenAgentsSnapshot {

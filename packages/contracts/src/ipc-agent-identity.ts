@@ -168,6 +168,7 @@ export interface AgentModelOption {
   listing?: AgentModelListing;
   steersTurns?: boolean;
   hearsAudio?: boolean;
+  concurrentTurns?: boolean;
   workspaceOnlyUnavailable?: boolean;
   inputs?: AgentModelInput[];
 }
@@ -220,6 +221,7 @@ function hasAgentModelOptionFields(value: DynamicRecord): boolean {
     (value.listing === undefined || isOneOf(AGENT_MODEL_LISTINGS, value.listing)) &&
     (value.steersTurns === undefined || isBoolean(value.steersTurns)) &&
     (value.hearsAudio === undefined || isBoolean(value.hearsAudio)) &&
+    (value.concurrentTurns === undefined || isBoolean(value.concurrentTurns)) &&
     (value.inputs === undefined ||
       (Array.isArray(value.inputs) && value.inputs.every((input) => isOneOf(AGENT_MODEL_INPUTS, input))))
   );

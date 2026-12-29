@@ -1,4 +1,12 @@
-import { type AdminDecoder, adminRoute, fields, identifier, nullable, type OptionalRouteCodec } from "./admin-wire";
+import {
+  type AdminDecoder,
+  adminRoute,
+  boolean,
+  fields,
+  identifier,
+  nullable,
+  type OptionalRouteCodec,
+} from "./admin-wire";
 
 export const AGENT_TASK_LIMIT_CAPABILITY = "agent-task-limit-v1";
 
@@ -13,7 +21,7 @@ const limit: AdminDecoder = (input) => {
   return input;
 };
 const taskLimit = nullable(limit);
-const settings = fields({ taskLimit });
+const settings = fields({ taskLimit }, { concurrentTurns: boolean });
 
 export const AGENT_TASK_LIMIT_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [AGENT_TASK_LIMIT_ROUTES.settings, adminRoute(fields({ agentId: identifier }), settings)],
