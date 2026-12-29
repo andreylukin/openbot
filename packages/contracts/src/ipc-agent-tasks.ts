@@ -23,11 +23,22 @@ export function isHostAgentTaskLimit(value: unknown): value is number {
   return integerInRange(value, 1, HOST_AGENT_TASK_LIMIT_MAX);
 }
 
+type TaskModel = { provider: string; id: string; concurrentTurns?: boolean };
+
+export function agentConcurrentTurns(
+  agent: { provider: AgentProviderId; model?: string },
+  models: readonly TaskModel[] = [],
+): boolean {
+  if (agent.provider !== "acp") return agentProviderDescriptor(agent.provider).concurrentTurns;
+  return models.some((model) => model.provider === "acp" && model.id === agent.model && model.concurrentTurns === true);
+}
+
 export function agentTaskLimit(
-  agent: { provider: AgentProviderId; taskLimit?: number },
+  agent: { provider: AgentProviderId; model?: string; taskLimit?: number },
   hostDefault: number = AGENT_TASK_LIMIT_DEFAULT,
+  models: readonly TaskModel[] = [],
 ): number {
-  if (!agentProviderDescriptor(agent.provider).concurrentTurns) return 1;
+  if (!agentConcurrentTurns(agent, models)) return 1;
   return agent.taskLimit ?? hostDefault;
 }
 

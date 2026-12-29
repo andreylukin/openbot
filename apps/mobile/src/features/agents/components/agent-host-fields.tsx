@@ -237,7 +237,10 @@ export function AgentTaskLimitField(props: AgentHostFieldsProps) {
   if (!current) return null;
   const { agent } = props;
 
-  const oneTurnAtATime = agent.provider !== undefined && !agentProviderDescriptor(agent.provider).concurrentTurns;
+  const oneTurnAtATime =
+    agent.provider !== undefined &&
+    !agentProviderDescriptor(agent.provider).concurrentTurns &&
+    current.concurrentTurns !== true;
   const choice: TaskLimitChoice = oneTurnAtATime ? 1 : (current.taskLimit ?? "default");
   return (
     <SettingsGroupRow>

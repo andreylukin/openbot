@@ -17,6 +17,7 @@ import {
   type AgentTaskLimitSettings,
   agentAutomationAllowed,
   agentComputerUseEnabled,
+  agentConcurrentTurns,
   agentFastModeSettings,
   agentMemoryAppHasAuthHeader,
   agentMemoryAppOwnsUrl,
@@ -145,7 +146,10 @@ export function createAgentHostSettings({
     const agent = yield* agents.updateAgent({ agentId, backupModels: next }).pipe(toAgentHostSettingsFailure);
     return backupModels(agent);
   });
-  const taskLimit = (agent: AgentSummary): AgentTaskLimitSettings => ({ taskLimit: agent.taskLimit ?? null });
+  const taskLimit = (agent: AgentSummary): AgentTaskLimitSettings => ({
+    taskLimit: agent.taskLimit ?? null,
+    ...(agent.provider === "acp" && agentConcurrentTurns(agent, agents.listModels()) ? { concurrentTurns: true } : {}),
+  });
   const updateTaskLimit = Effect.fn("AgentHostSettings.updateTaskLimit")(function* ({
     agentId,
     taskLimit: next,

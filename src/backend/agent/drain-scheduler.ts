@@ -213,6 +213,7 @@ export interface TaskLanes {
   openTaskIds(agentId: string): readonly string[];
   limit(agentId: string): number;
   oneTurnAtATime(agentId: string): boolean;
+  concurrentTurns(agent: Pick<AgentSummary, "provider" | "model">): boolean;
   isRoutineThread(taskId: string): boolean;
   taskReport(taskId: string, messageId: string): TaskReportState | null;
   openThreads(agentId: string): OpenThreadNote[];
@@ -415,6 +416,21 @@ export class DrainScheduler {
     );
   }
 
+  #serialLaneConflict(lane: Lane, agent: AgentSummary): boolean {
+    const serial = !this.#tasks.concurrentTurns(agent);
+    return this.#lanesOf(lane.agentId).some((other) => {
+      if (other.taskId === lane.taskId || !this.#laneRunning(other)) return false;
+      if (serial) return true;
+      // A thread can run a different model. Check the active turn before the next selection.
+      const running = this.#turnModels.get(laneKey(other));
+      const model =
+        running && running.turnId === this.#activeTurnId(other)
+          ? { provider: running.run.provider, model: running.model }
+          : this.#runAgent(other);
+      return model === undefined || !this.#tasks.concurrentTurns(model);
+    });
+  }
+
   #otherLaneRuns(lane: Lane): boolean {
     return this.#lanesOf(lane.agentId).some((other) => other.taskId !== lane.taskId && this.#laneRunning(other));
   }
@@ -554,7 +570,9 @@ export class DrainScheduler {
     if (this.#settingsHolds.has(agentId)) return "session-settings";
     if (this.#laneTurnActive(lane)) return "active-turn";
     if (this.#providerTurnHolds.has(laneKey(lane))) return "provider-turn";
-    if (this.#tasks.oneTurnAtATime(agentId) && this.#otherLaneRuns(lane)) return "one-turn";
+    const ownRun = this.#ownRun(lane);
+    const agent = ownRun ?? this.#store.get(agentId);
+    if (agent && this.#serialLaneConflict(lane, agent)) return "one-turn";
     const channelId = laneChannelId(taskId);
     if (channelId !== null && this.#runningChannelTurns(agentId, taskId) >= this.channelTurnLimit(agentId))
       return "channel-turn";
@@ -568,8 +586,6 @@ export class DrainScheduler {
       )
         return "task-limit";
     }
-    const ownRun = this.#ownRun(lane);
-    const agent = ownRun ?? this.#store.get(agentId);
     if (
       agent &&
       (!this.#providers.agentClientCurrent(agent) || this.#startsProcessBesideOwnRun(lane, agent, ownRun)) &&

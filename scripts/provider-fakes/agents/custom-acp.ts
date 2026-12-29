@@ -48,13 +48,19 @@ const listsNoModels = () => Boolean(process.env.FAKE_NO_MODELS_FILE && existsSyn
 
 const sessionPrefix = process.env.FAKE_UNIQUE_SESSIONS ? `${process.pid}-` : "";
 let sessions = 0;
+let firstReply: (() => void) | undefined;
 serveFakeAcpAgent(
   {
     initialize: (request, peer) =>
       peer.reply(request, {
         protocolVersion: 1,
         agentInfo: { name: process.env.FAKE_NAME ?? "fake", title, version: process.env.FAKE_VERSION ?? "1.2.3" },
-        agentCapabilities: { loadSession: true },
+        agentCapabilities: {
+          loadSession: true,
+          _meta: {
+            "openbot.concurrentTurns": process.env.FAKE_CONCURRENT === "yes" ? true : process.env.FAKE_CONCURRENT,
+          },
+        },
       }),
     "session/new": (request, peer) => {
       if (signedOut()) return peer.fail(request, { code: -32000, message: "Authentication required" });
@@ -95,8 +101,18 @@ serveFakeAcpAgent(
         .filter((block) => block.type === "text")
         .map((block) => block.text)
         .join(" ");
-      peer.say(request.params.sessionId, `${title} heard: ${text.slice(-40)}`);
-      peer.reply(request, { stopReason: "end_turn" });
+      const reply = () => {
+        peer.say(request.params.sessionId, `${title} heard: ${text.slice(-40)}`);
+        peer.reply(request, { stopReason: "end_turn" });
+      };
+      if (!process.env.FAKE_PAIR_PROMPTS || !/pair:(first|second)$/.test(text)) return reply();
+      if (!firstReply) {
+        firstReply = reply;
+        return;
+      }
+      reply();
+      firstReply();
+      firstReply = undefined;
     },
   },
   {

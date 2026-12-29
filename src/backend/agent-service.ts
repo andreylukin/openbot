@@ -186,7 +186,6 @@ import {
   agentMemoryAppServerId,
   agentNewChatAllowed,
   agentOpenBotMemoryActive,
-  agentTaskLimit,
   type BusyMessageMode,
   browserElementNotes,
   browserHttpSignInPrompts,
@@ -1323,6 +1322,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         emit: (event) => this.#emit(event),
         agent: (agentId) => store.get(agentId),
         defaultTaskLimit: () => this.#defaultTaskLimit(),
+        acpModels: () => this.#providers.listModels(),
         hold: (agentId, taskId) => this.#drain.taskHold(agentId, taskId),
         queued: (agentId) => {
           this.#mailboxSync.emitQueue(agentId);
@@ -2350,6 +2350,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         isRoutineThread: (threadId) => this.#tasks.isRoutineThreadId(threadId),
         threadAgent: (agent, threadId) => this.#threadAgent(agent, threadId),
         isArchivedThread: (threadId) => this.#tasks.isArchivedThread(threadId),
+        concurrentTurns: (agent) => this.#tasks.concurrentTurns(agent),
         shortRoutineCache: (agentId) => this.#routines.runsTooFarApartForLongCache(agentId),
         logRecovery: (agentId, provider, outcome) =>
           logger.warn("Recovered an unavailable provider session.", { agentId, provider, outcome }),
@@ -6653,7 +6654,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (
       providerChanged ||
       (previous &&
-        agentTaskLimit(previous, this.#defaultTaskLimit()) !== agentTaskLimit(agent, this.#defaultTaskLimit()))
+        (this.#tasks.limitFor(previous) !== this.#tasks.limitFor(agent) ||
+          this.#tasks.concurrentTurns(previous) !== this.#tasks.concurrentTurns(agent)))
     ) {
       this.#tasks.changed(agent.id);
       this.#drain.scheduleDrain(agent.id);
@@ -7543,6 +7545,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #returnToListedModels(provider: AgentProvider): void {
     for (const agent of this.#store.list()) {
+      if (provider === "acp" && agent.provider === provider) {
+        this.#tasks.changed(agent.id);
+        this.#drain.scheduleDrain(agent.id);
+      }
       const returnTo = agent.usageLimitReturn;
       if (
         returnTo?.cause === MODEL_REMOVED_RETURN_CAUSE &&
@@ -8817,8 +8823,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         }),
       );
       this.#mailbox.useMessagingLane((agentId, linkId) => {
-        const provider = this.#store.providerOf(agentId);
-        return !ownChatLinks.has(linkId) && provider !== undefined && agentProviderDescriptor(provider).concurrentTurns;
+        const agent = this.#store.get(agentId);
+        return !ownChatLinks.has(linkId) && agent !== undefined && this.#tasks.concurrentTurns(agent);
       });
       this.#mcp.migrateCatalogRows();
       this.#channelRequestReturns.restore();

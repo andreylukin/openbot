@@ -2099,6 +2099,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         return yield* providerSync(() =>
           decoder({
             ...(this.#steerExtension || this.#steersByPrompt ? { steersTurns: true } : {}),
+            ...(this.#initialization?.agentCapabilities?._meta?.["openbot.concurrentTurns"] === true
+              ? { concurrentTurns: true }
+              : {}),
             ...(this.#hearsAudio(null) ? { hearsAudio: true } : {}),
             data: this.#models.map((model) => ({
               model: this.#listedModelId(model.id),

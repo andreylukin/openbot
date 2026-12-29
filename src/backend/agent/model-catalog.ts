@@ -179,6 +179,7 @@ export class ModelCatalog {
         ...(server.reasoningEffortsPending ? { reasoningEffortsPending: true } : {}),
         ...(isOlderListing(server, serverModels) ? { listing: "older" as const } : {}),
         ...(server.hearsAudio ? { hearsAudio: true } : {}),
+        ...(client.provider === "acp" && server.concurrentTurns === true ? { concurrentTurns: true } : {}),
         ...catalog.modelFields?.(server),
       });
     }

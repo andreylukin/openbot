@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { type AgentProviderId, agentProviderDescriptor, isAgentProvider } from "@openbot/contracts/agent-providers";
+import { type AgentProviderId, isAgentProvider } from "@openbot/contracts/agent-providers";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { withChatPageLinks } from "@openbot/contracts/chat-page-links";
 import { chatBackdropPage, chatVisualReply } from "@openbot/contracts/chat-visual";
@@ -9,6 +9,7 @@ import {
   AGENT_TASK_QUEUED_PREVIEW,
   type AgentBackupModelChoice,
   type AgentEvent,
+  type AgentModelOption,
   type AgentReasoningEffort,
   type AgentSummary,
   type AgentTask,
@@ -20,6 +21,7 @@ import {
   type ArchivedAgentTasksCursor,
   type ArchivedAgentTasksPage,
   type AttachmentSummary,
+  agentConcurrentTurns,
   agentTaskLimit,
   type BranchAgentTaskInput,
   type ConversationMessage,
@@ -169,6 +171,7 @@ export interface AgentTasksHooks {
   emit(event: AgentEvent): void;
   agent(agentId: string): AgentSummary | undefined;
   defaultTaskLimit(): number;
+  acpModels?(): readonly AgentModelOption[];
   hold(agentId: string, taskId: string): string | null;
   queued(agentId: string): void;
   messagedTask(agentId: string, threadId: string, deliveryId: string): void;
@@ -289,12 +292,24 @@ export class AgentTasks implements TaskLanes {
 
   limit(agentId: string): number {
     const agent = this.#hooks.agent(agentId);
-    return agent ? agentTaskLimit(agent, this.#hooks.defaultTaskLimit()) : 1;
+    return agent ? this.limitFor(agent) : 1;
+  }
+
+  limitFor(agent: AgentSummary): number {
+    return agentTaskLimit(
+      agent,
+      this.#hooks.defaultTaskLimit(),
+      agent.provider === "acp" ? this.#hooks.acpModels?.() : undefined,
+    );
+  }
+
+  concurrentTurns(agent: Pick<AgentSummary, "provider" | "model">): boolean {
+    return agentConcurrentTurns(agent, agent.provider === "acp" ? this.#hooks.acpModels?.() : undefined);
   }
 
   oneTurnAtATime(agentId: string): boolean {
     const agent = this.#hooks.agent(agentId);
-    return agent !== undefined && !agentProviderDescriptor(agent.provider).concurrentTurns;
+    return agent !== undefined && !this.concurrentTurns(agent);
   }
 
   failed(taskId: string, message: string): void {

@@ -942,6 +942,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
             return routedModels(config, response.data, {
               ...(response.steersTurns ? { steersTurns: true } : {}),
               ...(response.hearsAudio ? { hearsAudio: true } : {}),
+              ...(response.concurrentTurns === true ? { concurrentTurns: true } : {}),
             });
           }).pipe(
             Effect.flatMap((models) => {
@@ -1036,17 +1037,17 @@ function missingProgramKey(config: CustomAgentConfig): string {
 function routedModels(
   config: CustomAgentConfig,
   data: readonly ModelEntry[],
-  steering: Pick<ModelEntry, "steersTurns" | "hearsAudio">,
+  capabilities: Pick<ModelEntry, "steersTurns" | "hearsAudio" | "concurrentTurns">,
 ): ModelEntry[] {
   if (data.length === 0) {
-    return [{ model: `${config.id}/${CUSTOM_AGENT_DEFAULT_MODEL}`, displayName: config.name, ...steering }];
+    return [{ model: `${config.id}/${CUSTOM_AGENT_DEFAULT_MODEL}`, displayName: config.name, ...capabilities }];
   }
   return data.flatMap((item) => {
     const model = item.model?.trim();
     if (!model) return [];
     const id = encodedModelId(`${config.id}/`, model);
     return isAgentModel(id)
-      ? [{ ...item, model: id, displayName: `${config.name}/${item.displayName ?? model}`, ...steering }]
+      ? [{ ...item, model: id, displayName: `${config.name}/${item.displayName ?? model}`, ...capabilities }]
       : [];
   });
 }
